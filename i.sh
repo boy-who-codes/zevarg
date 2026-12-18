@@ -10,6 +10,21 @@ fi
 RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://raw.githubusercontent.com/boy-who-codes/zevarg/main}"
 INSTALL_DIR="${INSTALL_DIR:-/opt/zevarg}"
 
+all_images_present() {
+  for img in docker-backend:latest docker-web:latest docker-dovecot:latest docker-ml:latest; do
+    docker image inspect "$img" >/dev/null 2>&1 || return 1
+  done
+  return 0
+}
+
+if [ -f "${INSTALL_DIR}/i.sh" ] && command -v docker >/dev/null 2>&1 && all_images_present && [ "${1:-}" != "--reload" ]; then
+  echo "✅ ZEVARG is already installed at ${INSTALL_DIR} with prebuilt images loaded."
+  read -r -p "Open ZEVARG Ops Menu without re-downloading images? [Y/n]: " skip_dl
+  if [[ ! "${skip_dl}" =~ ^[Nn]$ ]]; then
+    exec bash "${INSTALL_DIR}/i.sh" "$@"
+  fi
+fi
+
 for cmd in curl openssl tar gzip docker; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     if [ "$cmd" = "docker" ]; then
@@ -66,6 +81,7 @@ if [ -f "${INSTALL_DIR}/prebuilt-images.tar.gz" ]; then
   echo "==> Loading prebuilt Docker images..."
   gunzip -c "${INSTALL_DIR}/prebuilt-images.tar.gz" | docker load
   rm -f "${INSTALL_DIR}/prebuilt-images.tar.gz"
+  docker image prune -f >/dev/null 2>&1 || true
 fi
 
 echo "==> Launching ZEVARG installer..."
